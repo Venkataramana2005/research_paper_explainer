@@ -1,0 +1,21 @@
+# Keep secrets, local state, and version-control files out of the image.
+.git
+.gitignore
+.devcontainer
+.pytest_cache
+**/__pycache__
+**/*.pyc
+
+# Local secrets and environment files (pass keys at runtime instead)
+.env
+.env.*
+.streamlit/secrets.toml
+
+# Runtime data created by the app
+storage/sessions
+storage/logs
+
+# Docker files themselves
+Dockerfile
+.dockerignore
+docker-compose.yml

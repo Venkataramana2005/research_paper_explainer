@@ -1,0 +1,18 @@
+# Run the app locally in Docker: docker compose up --build
+# Then open http://localhost:8501 and enter your API key in the sidebar.
+services:
+  app:
+    build: .
+    image: research-paper-explainer:latest
+    ports:
+      - "8501:8501"
+    # Optional: server-side fallback keys and default model, read from a local .env file.
+    # Keys can also be typed into the app's sidebar, so this file can be left out.
+    env_file:
+      - path: .env
+        required: false
+    # Keep the logs on the host. Uploaded papers and chats live in the container
+    # and are removed when the container is removed, matching the app's per-session behaviour.
+    volumes:
+      - ./storage/logs:/app/storage/logs
+    restart: unless-stopped
