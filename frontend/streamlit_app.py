@@ -226,6 +226,15 @@ def main() -> None:
                     except Exception as exc:
                         st.error(f"Failed to process PDF: {exc}")
 
+        if st.button("Clear papers and chats", use_container_width=True):
+            # Remove this session's uploads, analyses and chat history, and reset the page state.
+            shutil.rmtree(session_dir, ignore_errors=True)
+            keep = {"app_session_id", "llm_model", "gemini_api_key_input", "groq_api_key_input"}
+            for key in list(st.session_state.keys()):
+                if key not in keep:
+                    del st.session_state[key]
+            st.rerun()
+
         st.divider()
         papers = storage.list_papers()
         if not papers:
