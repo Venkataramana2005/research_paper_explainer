@@ -43,8 +43,10 @@ from pydantic import BaseModel
 from agents import InputGuardrailTripwireTriggered, OutputGuardrailTripwireTriggered
 
 from app.config.logging_config import setup_logging
-from app.config.models import has_gemini_api_key
-from app.config.request_key import set_request_api_key
+from app.config.model_options import MODEL_OPTIONS
+from app.config.models import has_api_key_for
+from app.config.request_key import provider_of, set_request_llm
+from app.config.settings import get_settings
 from app.services import PaperStorageService
 from app.workflows import (
     critical_review,
@@ -121,29 +123,48 @@ def main() -> None:
 
     storage = _init_app()
 
-    # Sidebar: API key, upload, paper selector, and analysis trigger
+    # Sidebar: model, API keys, upload, paper selector, and analysis trigger
     with st.sidebar:
-        st.header("Gemini API key")
-        user_key = st.text_input(
-            "API key",
+        st.header("Model")
+        default_model = get_settings().gemini_model
+        options = list(dict.fromkeys([default_model, *MODEL_OPTIONS]))
+        model_name = st.selectbox(
+            "Model",
+            options=options,
+            index=0,
+            key="llm_model",
+            help="Gemini and Groq models are supported. Each needs its provider's key below.",
+        )
+
+        st.header("API keys")
+        st.caption(
+            "Kept in memory for this browser session only. Never written to disk or logs. "
+            "Leave a key blank to use the server's secret for that provider, if one is set."
+        )
+        gemini_key = st.text_input(
+            "Gemini API key",
             type="password",
             key="gemini_api_key_input",
             placeholder="Paste your Gemini API key",
-            help=(
-                "Used only for this browser session. It is kept in memory on the server "
-                "and is never written to disk or logs. Leave blank to use the key set "
-                "in the app's secrets, if any."
-            ),
         )
-        # Each Streamlit run gets the key for this visitor only.
-        set_request_api_key(user_key)
-        has_key = has_gemini_api_key()
-        if user_key.strip():
-            st.caption("Using the key you entered for this session.")
-        elif has_key:
-            st.caption("Using the server-configured key.")
+        groq_key = st.text_input(
+            "Groq API key",
+            type="password",
+            key="groq_api_key_input",
+            placeholder="Paste your Groq API key",
+        )
+
+        # Each Streamlit run gets the model and keys for this visitor only.
+        set_request_llm(model_name, {"gemini": gemini_key, "groq": groq_key})
+        has_key = has_api_key_for(model_name)
+        provider_label = provider_of(model_name).capitalize()
+        if has_key:
+            st.caption(f"Ready: {provider_label} key available for `{model_name}`.")
         else:
-            st.warning("Enter a Gemini API key to run the AI agents. Uploading and viewing PDFs works without one.")
+            st.warning(
+                f"Enter a {provider_label} API key to run the AI agents with `{model_name}`. "
+                "Uploading and viewing PDFs works without one."
+            )
 
         st.divider()
         st.header("Papers")

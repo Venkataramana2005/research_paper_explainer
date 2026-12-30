@@ -3,7 +3,7 @@ from typing import Any
 from pydantic import BaseModel
 from agents import Agent, GuardrailFunctionOutput, RunContextWrapper, output_guardrail
 
-from app.config.request_key import get_request_api_key
+from app.config.request_key import get_all_request_keys
 from app.config.settings import get_settings
 
 _SECRET_PATTERNS = [
@@ -15,10 +15,10 @@ _SECRET_PATTERNS = [
 
 def _configured_secret_values() -> list[str]:
     secrets: list[str] = []
-    # The key typed into the UI for this request must never leak back either.
-    session_key = (get_request_api_key() or "").strip()
-    if len(session_key) >= 8:
-        secrets.append(session_key)
+    # Keys typed into the UI for this request must never leak back either.
+    for session_key in get_all_request_keys():
+        if len(session_key) >= 8:
+            secrets.append(session_key)
     try:
         settings = get_settings()
     except Exception:

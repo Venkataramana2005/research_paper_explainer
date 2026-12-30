@@ -203,7 +203,9 @@ GROQ_API_KEY=your_groq_api_key_here
 GEMINI_MODEL=gemini/gemini-3.1-flash-lite
 ```
 
-**How the key is used:** paste it into the **Gemini API key** field in the sidebar. It is kept in memory for your browser session only and is never written to disk or logs. A key entered in the sidebar takes priority over `GEMINI_API_KEY`. Uploading and viewing PDFs works without a key; the agent buttons unlock once one is available.
+**How the key is used:** paste your key into the **Gemini API key** or **Groq API key** field in the sidebar. The key for the model you select is used. Keys are kept in memory for your browser session only and are never written to disk or logs. A key entered in the sidebar takes priority over the server's secret for that provider. Uploading and viewing PDFs works without a key; the agent buttons unlock once the selected model's key is available.
+
+**Choosing a model:** pick one from the sidebar **Model** selector. Gemini and Groq models are listed in `app/config/model_options.py`, so add or remove entries there.
 
 Verify configuration loads cleanly (secrets stay masked):
 
