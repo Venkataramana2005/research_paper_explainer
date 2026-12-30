@@ -1,0 +1,10 @@
+venv/
+.venv/
+.env
+.env.*
+.streamlit/secrets.toml
+__pycache__/
+.pytest_cache/
+.idea/
+*.log
+storage/conversation.db

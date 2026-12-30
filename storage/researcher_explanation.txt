@@ -1,0 +1,55 @@
+This analysis covers the "Attention Is All You Need" paper, which introduced the **Transformer** architecture, fundamentally shifting the paradigm of sequence transduction from recurrent/convolutional models to attention-based models.
+
+---
+
+### 1. Research Problem
+Standard sequence-to-sequence models (e.g., RNNs, LSTMs, GRUs) process data sequentially. This creates a **dependency bottleneck**: the hidden state $h_t$ is a function of $h_{t-1}$, which prevents parallel computation across time steps. This latency inhibits long-range dependency modeling because the "path length" between distant positions grows linearly (or worse), making it difficult to propagate gradients.
+
+### 2. Mathematical Foundations: Scaled Dot-Product Attention
+The core of the Transformer is the **Scaled Dot-Product Attention** mechanism. Given a query $Q$, keys $K$, and values $V$, the attention is defined as:
+
+$$\text{Attention}(Q, K, V) = \text{softmax}\left(\frac{QK^T}{\sqrt{d_k}}\right)V$$
+
+*   **Logic:** The dot product $QK^T$ calculates similarity scores between queries and keys. 
+*   **Scaling Factor:** $1/\sqrt{d_k}$ is used to counteract the effect where large values of $d_k$ (dimension of keys) push the softmax function into regions with extremely small gradients, leading to vanishing gradients.
+*   **Softmax:** Normalizes the scores into a probability distribution.
+
+### 3. Algorithms and Architectures
+The architecture is an encoder-decoder stack:
+*   **Encoder:** A stack of $N=6$ identical layers. Each layer has two sub-layers:
+    1.  Multi-Head Self-Attention.
+    2.  Position-wise Feed-Forward Network (FFN).
+*   **Decoder:** A stack of $N=6$ layers. It includes a third sub-layer that performs masked multi-head attention over the encoder output.
+
+#### Multi-Head Attention
+Instead of performing a single attention function, the model linearly projects $Q, K,$ and $V$ into $h$ different subspaces:
+$$\text{MultiHead}(Q, K, V) = \text{Concat}(\text{head}_1, \dots, \text{head}_h)W^O$$
+where $\text{head}_i = \text{Attention}(QW_i^Q, KW_i^K, VW_i^V)$. This allows the model to jointly attend to information from different representation subspaces at different positions.
+
+### 4. Proposed Methodology
+*   **Positional Encoding:** Since the model contains no recurrence/convolution, it has no inherent sense of order. The authors add "Positional Encodings" to the input embeddings using sine and cosine functions of different frequencies:
+    *   $PE_{(pos, 2i)} = \sin(pos/10000^{2i/d_{model}})$
+    *   $PE_{(pos, 2i+1)} = \cos(pos/10000^{2i/d_{model}})$
+*   **Residual Connections:** Every sub-layer includes a residual connection: $\text{LayerNorm}(x + \text{Sublayer}(x))$.
+
+### 5. Implementation Details
+*   **Complexity:** The self-attention mechanism has a computational complexity of **$O(n^2 \cdot d)$**, where $n$ is sequence length and $d$ is representation dimension.
+*   **Training:** Adam optimizer with a custom learning rate schedule that increases linearly for warmup steps and decreases thereafter.
+*   **Regularization:** Label smoothing ($\epsilon_{ls} = 0.1$) and dropout on output embeddings and residual connections.
+
+### 6. Experimental Setup
+*   **Datasets:** WMT 2014 English-to-German (4.5M sentence pairs) and English-to-French (36M sentence pairs).
+*   **Hardware:** 8 NVIDIA P100 GPUs.
+*   **Training Time:** Base model trained for 100,000 steps (~12 hours); Big model for 300,000 steps (~3.5 days).
+
+### 7. Evaluation Metrics
+*   **BLEU Score:** The industry standard for machine translation, measuring the overlap of n-grams between the predicted translation and reference translations.
+
+### 8. Results and Comparisons
+*   **WMT 2014 English-to-German:** The Transformer (Big) achieved **28.4 BLEU**, surpassing previous state-of-the-art ensemble models by over 2.0 BLEU.
+*   **Training Efficiency:** The Transformer achieved these results in significantly fewer floating-point operations (FLOPs) than previous recurrent models.
+
+### 9. Limitations
+1.  **Quadratic Complexity ($O(n^2)$):** The self-attention matrix grows quadratically with sequence length, making the handling of very long sequences (e.g., full books or documents) memory-intensive.
+2.  **Positional Constraints:** While sinusoidal encodings provide order, they do not provide the same inductive bias for locality that convolutions offer, potentially requiring more data to learn positional relationships from scratch.
+3.  **Averaging Effect:** The reliance on weighted averages (softmax) can lead to a "smoothing" effect, potentially diluting the resolution of information from specific input tokens.

@@ -1,0 +1,47 @@
+Welcome to class! Today, we are breaking down one of the most influential papers in the history of Artificial Intelligence: **"Attention Is All You Need."** This is the paper that introduced the **Transformer**—the technology behind modern giants like ChatGPT.
+
+Let’s break it down step-by-step.
+
+---
+
+### 1. The Problem Statement
+Before Transformers, AI models (like RNNs or CNNs) read text like a human reading a line: one word at a time, from left to right. 
+* **The bottleneck:** Because they had to wait for the previous word to be processed before moving to the next, training was very slow. It was impossible to use the full power of modern GPUs (which like to do thousands of things at once) because the process was "sequential."
+
+### 2. Why This Matters
+If an AI takes weeks to train because it can only process one word at a time, we can’t build bigger, smarter models. By solving this "sequential" bottleneck, we can train on massive datasets much faster, leading to the sophisticated language models we use today.
+
+### 3. Research Objectives
+The researchers wanted to:
+* Get rid of "Recurrence" (the one-word-at-a-time approach) entirely.
+* Make training faster by allowing the computer to process entire sentences at once (**parallelization**).
+* Improve the quality of machine translation (translating between languages) so it sounds more natural.
+
+### 4. Key Concepts (Simplified)
+* **Self-Attention:** Imagine you are reading the sentence: *"The animal didn't cross the street because it was too tired."* To understand what "it" refers to, your brain automatically looks back at "animal." That is **Attention**. It allows the model to look at every word in a sentence simultaneously and decide which words are most important to define the current word.
+* **Multi-Head Attention:** Think of this as having several "experts" looking at the sentence. One expert might focus on grammar, another on who is doing what, and another on time context. By combining their views, the model understands the sentence much better.
+* **Positional Encoding:** Since the model processes all words at once, it doesn’t inherently know the order (e.g., "Dog bites man" vs "Man bites dog"). Positional encoding is like giving each word a "seat number" so the model knows where it fits in the sentence.
+
+### 5. Proposed Methodology
+They built the **Transformer**. Instead of using complex math that reads word-by-word, they used a "stack" of **Attention layers**. They feed the whole sentence in, the attention mechanism calculates the relationship between every word and every other word, and it outputs the result. It’s like a group of people in a room all looking at each other at the same time, rather than a line of people whispering a message to the next person.
+
+### 6. Key Contributions
+* They proved you don’t need the old, slow methods (RNNs) to understand language.
+* They showed that "Attention" alone is enough to capture the meaning of language.
+* They achieved record-breaking scores on translation tasks (like English to German/French).
+
+### 7. Main Findings
+* **Speed:** The Transformer trains much faster than older models.
+* **Performance:** It outperformed all existing models on standard translation benchmarks, setting a new record for accuracy (BLEU scores).
+* **Flexibility:** The "Multi-head" approach really worked, allowing the model to learn complex language patterns from many different angles.
+
+### 8. Limitations
+* **Memory usage:** Because the model looks at every word in relation to every other word, if you give it a giant book to read, the memory requirements grow very quickly. 
+* **Attention "Blur":** Sometimes, by averaging out the attention weights, the model can lose some specific detail (though adding "multi-head" attention was their clever way of fixing this).
+
+---
+
+### Professor's Summary
+Think of the Transformer like moving from a **single-lane road** (old models) to a **massive superhighway** (Transformers). On the single-lane road, cars (data) have to go one by one. On the superhighway, hundreds of cars can travel side-by-side at the same time. This simple architectural shift changed AI forever!
+
+**Any questions before we move on to how this applies to modern LLMs?**
