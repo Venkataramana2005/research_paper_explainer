@@ -43,7 +43,8 @@ from pydantic import BaseModel
 from agents import InputGuardrailTripwireTriggered, OutputGuardrailTripwireTriggered
 
 from app.config.logging_config import setup_logging
-from app.config.settings import get_settings
+from app.config.models import has_gemini_api_key
+from app.config.request_key import set_request_api_key
 from app.services import PaperStorageService
 from app.workflows import (
     critical_review,
@@ -118,20 +119,33 @@ def main() -> None:
     st.title("Research Paper Explainer")
     st.caption("Upload a research paper PDF and explore it with specialized AI agents.")
 
-    # Fail fast with a friendly setup message if API key is missing
-    try:
-        get_settings()
-    except Exception:
-        st.error(
-            "Missing configuration: set `GEMINI_API_KEY` in **Streamlit Secrets** "
-            "(for Community Cloud) or in a local `.env` file, then rerun."
-        )
-        st.stop()
-
     storage = _init_app()
 
-    # Sidebar: upload, paper selector, and analysis trigger
+    # Sidebar: API key, upload, paper selector, and analysis trigger
     with st.sidebar:
+        st.header("Gemini API key")
+        user_key = st.text_input(
+            "API key",
+            type="password",
+            key="gemini_api_key_input",
+            placeholder="Paste your Gemini API key",
+            help=(
+                "Used only for this browser session. It is kept in memory on the server "
+                "and is never written to disk or logs. Leave blank to use the key set "
+                "in the app's secrets, if any."
+            ),
+        )
+        # Each Streamlit run gets the key for this visitor only.
+        set_request_api_key(user_key)
+        has_key = has_gemini_api_key()
+        if user_key.strip():
+            st.caption("Using the key you entered for this session.")
+        elif has_key:
+            st.caption("Using the server-configured key.")
+        else:
+            st.warning("Enter a Gemini API key to run the AI agents. Uploading and viewing PDFs works without one.")
+
+        st.divider()
         st.header("Papers")
 
         uploaded_file = st.file_uploader("Upload a PDF", type=["pdf"])
@@ -204,8 +218,9 @@ def main() -> None:
             f"Sections: {len(section_titles)}"
         )
 
+        can_run = has_analysis and has_key
         analyze_label = "Re-run Analysis" if has_analysis else "Analyze Paper"
-        if st.button(analyze_label, type="primary", use_container_width=True):
+        if st.button(analyze_label, type="primary", use_container_width=True, disabled=not has_key):
             with st.spinner("Running Paper Analyzer agent..."):
                 try:
                     processed_path = storage.processed_paper_path(selected_id)
@@ -250,7 +265,7 @@ def main() -> None:
     ) -> None:
         with tab:
             state_key = f"{selected_id}_{key}"
-            if st.button(button_label, key=f"btn_{state_key}", disabled=not has_analysis):
+            if st.button(button_label, key=f"btn_{state_key}", disabled=not can_run):
                 with st.spinner("Generating response..."):
                     try:
                         analysis_path = storage.analysis_path(selected_id)
@@ -297,7 +312,7 @@ def main() -> None:
 
     with tab_quiz:
         quiz_key = f"{selected_id}_quiz"
-        if st.button("Generate Quiz", disabled=not has_analysis):
+        if st.button("Generate Quiz", disabled=not can_run):
             with st.spinner("Generating multiple-choice quiz..."):
                 try:
                     analysis_path = storage.analysis_path(selected_id)
@@ -345,7 +360,7 @@ def main() -> None:
 
     with tab_doubt:
         question = st.text_area("Ask a specific question about the paper")
-        if st.button("Ask Doubt Solver", disabled=not has_analysis):
+        if st.button("Ask Doubt Solver", disabled=not can_run):
             if not question.strip():
                 st.warning("Please enter a question.")
             else:
@@ -376,7 +391,7 @@ def main() -> None:
 
         prompt = st.chat_input(
             "Ask anything — the orchestrator will route to the right specialist",
-            disabled=not has_analysis,
+            disabled=not can_run,
         )
         if prompt:
             st.session_state[history_key].append({"role": "user", "content": prompt})

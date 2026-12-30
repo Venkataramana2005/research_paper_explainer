@@ -15,7 +15,12 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    gemini_api_key: SecretStr = Field(description="API key for Gemini API")
+    # Optional: the Streamlit UI lets each user supply their own key per session.
+    # If this is set, it is used as the fallback when no per-session key is entered.
+    gemini_api_key: SecretStr | None = Field(
+        default=None,
+        description="Optional server-side Gemini API key (fallback when no UI key is entered)",
+    )
     groq_api_key: SecretStr | None = Field(
         default=None,
         description="Optional Groq API key (checked by secret-leak output guardrail)",

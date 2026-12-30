@@ -192,15 +192,18 @@ pip install -r requirements.txt
 
 ### 3. Configure environment variables
 
-Create a `.env` file in the project root:
+You can give the Gemini API key in the app's sidebar at runtime, so no config file is needed. If you prefer a server-side default, create a `.env` file in the project root:
 
 ```env
+# Optional: fallback key used when no key is entered in the sidebar
 GEMINI_API_KEY=your_gemini_api_key_here
 
 # Optional
 GROQ_API_KEY=your_groq_api_key_here
 GEMINI_MODEL=gemini/gemini-3.1-flash-lite
 ```
+
+**How the key is used:** paste it into the **Gemini API key** field in the sidebar. It is kept in memory for your browser session only and is never written to disk or logs. A key entered in the sidebar takes priority over `GEMINI_API_KEY`. Uploading and viewing PDFs works without a key; the agent buttons unlock once one is available.
 
 Verify configuration loads cleanly (secrets stay masked):
 
@@ -238,11 +241,14 @@ python -m app.workflows.orchestrator_workflow
    - **Repository**: your GitHub repo
    - **Branch**: `main`
    - **Main file path**: `frontend/streamlit_app.py`
-4. Under **Advanced settings → Secrets**, paste:
+4. Optional, under **Advanced settings → Secrets**, paste a fallback key:
    ```toml
    GEMINI_API_KEY = "your_gemini_api_key_here"
    ```
+   You can skip this step. Each visitor can then paste their own key in the sidebar.
 5. Click **Deploy**.
+
+> Choosing between the two: if you set `GEMINI_API_KEY` in Secrets, everyone who opens the app uses your key unless they enter their own. If you leave it unset, every visitor must bring their own key, so you don't pay for others' usage.
 
 > Note: Streamlit Community Cloud uses ephemeral local storage, so uploaded PDFs and `storage/conversation.db` reset when the app restarts.
 
