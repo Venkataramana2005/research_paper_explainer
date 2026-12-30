@@ -1,6 +1,9 @@
 import asyncio
 import os
+import shutil
 import sys
+import time
+import uuid
 from pathlib import Path
 from typing import Any
 
@@ -46,7 +49,7 @@ from app.config.logging_config import setup_logging
 from app.config.model_options import MODEL_OPTIONS
 from app.config.models import has_api_key_for
 from app.config.request_key import provider_of, set_request_llm
-from app.config.settings import get_settings
+from app.config.settings import STORAGE_DIR, get_settings
 from app.services import PaperStorageService
 from app.workflows import (
     critical_review,
@@ -64,10 +67,38 @@ from ingestion.pdf_parser import PDFParserError
 MAX_UPLOAD_BYTES = 20 * 1024 * 1024  # 20 MB
 
 
+SESSIONS_DIR = STORAGE_DIR / "sessions"
+SESSION_IDLE_SECONDS = 24 * 60 * 60  # folders untouched this long are deleted
+
+
 @st.cache_resource
-def _init_app() -> PaperStorageService:
+def _init_app() -> None:
     setup_logging()
-    return PaperStorageService()
+
+
+def _session_dir() -> Path:
+    """Folder for this browser session's uploads and chat history.
+
+    Each page load (including a refresh) gets a new session, so earlier uploads and
+    chats are not shown, and visitors on the same server never share data.
+    """
+    if "app_session_id" not in st.session_state:
+        st.session_state["app_session_id"] = uuid.uuid4().hex
+    session_dir = SESSIONS_DIR / st.session_state["app_session_id"]
+    session_dir.mkdir(parents=True, exist_ok=True)
+    # Touch the folder so an active session is not pruned.
+    os.utime(session_dir)
+    _prune_idle_sessions()
+    return session_dir
+
+
+def _prune_idle_sessions() -> None:
+    if not SESSIONS_DIR.is_dir():
+        return
+    cutoff = time.time() - SESSION_IDLE_SECONDS
+    for folder in SESSIONS_DIR.iterdir():
+        if folder.is_dir() and folder.stat().st_mtime < cutoff:
+            shutil.rmtree(folder, ignore_errors=True)
 
 
 def _run_async(coro: Any) -> Any:
@@ -121,7 +152,9 @@ def main() -> None:
     st.title("Research Paper Explainer")
     st.caption("Upload a research paper PDF and explore it with specialized AI agents.")
 
-    storage = _init_app()
+    _init_app()
+    session_dir = _session_dir()
+    storage = PaperStorageService(base_dir=session_dir / "papers")
 
     # Sidebar: model, API keys, upload, paper selector, and analysis trigger
     with st.sidebar:
@@ -428,6 +461,8 @@ def main() -> None:
                                 prompt,
                                 paper_id=selected_id,
                                 paper_name=paper_name,
+                                session_id=f"{session_dir.name}_{selected_id}",
+                                db_path=session_dir / "conversation.db",
                             )
                         )
                         agent_name = result.last_agent.name if result.last_agent else "Unknown"
