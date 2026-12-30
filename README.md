@@ -167,7 +167,10 @@ research_paper_explainer/
 │   ├── test_pdf_parser.py   # Parser, section, processor, schema, agent, and storage tests
 │   └── test_request_key.py  # Per-request model/key routing, leak guardrail, model check
 ├── .env                     # Local environment variables (gitignored)
+├── .dockerignore            # Keeps secrets and runtime data out of the Docker image
 ├── .gitignore
+├── Dockerfile               # Container image for the Streamlit app (Python 3.13)
+├── docker-compose.yml       # Runs the image locally on port 8501
 ├── requirements.txt
 └── README.md
 ```
@@ -225,6 +228,18 @@ streamlit run frontend/streamlit_app.py
 
 Open `http://localhost:8501`, paste a Gemini or Groq API key in the sidebar, pick a model, click **Check key and model**, upload a PDF (e.g., `storage/NIPS-2017-attention-is-all-you-need-Paper.pdf`), click **Analyze Paper**, and explore each tab. Use **Clear papers and chats** to remove your uploads and chat history.
 
+### Run with Docker
+
+Requires Docker with Compose v2.24 or newer.
+
+```bash
+docker compose up --build
+```
+
+Open `http://localhost:8501`. The image uses Python 3.13 and installs `requirements.txt`. Secrets are not copied into the image: keys come from `.env` (read at run time, optional) or from the sidebar. Logs are written to `storage/logs` on your machine. Uploaded papers and chats live inside the container and are removed when it is removed.
+
+To stop the app: `docker compose down`.
+
 ### Optional CLI workflows
 
 ```bash
@@ -253,6 +268,8 @@ python -m app.workflows.orchestrator_workflow
    ```
    You can skip this step. Each visitor can then paste their own key in the sidebar.
 5. Click **Deploy**.
+
+> Community Cloud installs `requirements.txt` and ignores `Dockerfile` and `docker-compose.yml`, so the Docker files do not affect the hosted app.
 
 > Choosing between the two: if you set `GEMINI_API_KEY` in Secrets, everyone who opens the app uses your key unless they enter their own. If you leave it unset, every visitor must bring their own key, so you don't pay for others' usage.
 
