@@ -75,3 +75,12 @@ def test_output_guardrail_blocks_either_request_key_echo():
     assert contains_secret("leaked: visitorGroqKey4567")
     assert contains_secret("leaked: visitorGeminiKey123")
     assert not contains_secret("a normal answer about attention")
+
+
+def test_check_model_reports_missing_key_without_calling_provider():
+    import asyncio
+
+    from app.services.model_check import check_model
+
+    status, _ = asyncio.run(check_model("groq/llama-3.1-8b-instant", None))
+    assert status == "no_key"

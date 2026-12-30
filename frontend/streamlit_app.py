@@ -47,8 +47,10 @@ from agents import InputGuardrailTripwireTriggered, OutputGuardrailTripwireTrigg
 
 from app.config.logging_config import setup_logging
 from app.config.model_options import MODEL_OPTIONS
-from app.config.models import has_api_key_for
+from app.config.model_options import GROQ_FREE_TIER_LIMITS
+from app.config.models import has_api_key_for, resolve_api_key
 from app.config.request_key import provider_of, set_request_llm
+from app.services.model_check import check_model
 from app.config.settings import STORAGE_DIR, get_settings
 from app.services import PaperStorageService
 from app.workflows import (
@@ -112,7 +114,13 @@ def _format_output(output: Any) -> str:
 
 
 def _handle_agent_error(exc: Exception) -> None:
-    if isinstance(exc, InputGuardrailTripwireTriggered):
+    text = str(exc).lower()
+    if "ratelimit" in type(exc).__name__.lower() or "rate limit" in text or "429" in text:
+        st.warning(
+            "Rate limit reached for this model or key. Wait a minute and try again, "
+            "or pick another model in the sidebar."
+        )
+    elif isinstance(exc, InputGuardrailTripwireTriggered):
         info = exc.guardrail_result.output.output_info
         reason = info.get("reason", "Input rejected by guardrail.") if isinstance(info, dict) else str(info)
         st.warning(f"Blocked by input guardrail: {reason}")
@@ -198,6 +206,21 @@ def main() -> None:
                 f"Enter a {provider_label} API key to run the AI agents with `{model_name}`. "
                 "Uploading and viewing PDFs works without one."
             )
+
+        if st.button("Check key and model", use_container_width=True):
+            with st.spinner("Sending a test request..."):
+                status, message = _run_async(check_model(model_name, resolve_api_key(model_name)))
+            if status == "ok":
+                st.success(message)
+            elif status == "rate_limit":
+                st.warning(message)
+            else:
+                st.error(message)
+
+        if provider_of(model_name) == "groq":
+            limit = GROQ_FREE_TIER_LIMITS.get(model_name)
+            if limit:
+                st.caption(f"Groq free-tier limit for this model: {limit}. Limits change; see your Groq account's limits page.")
 
         st.divider()
         st.header("Papers")
