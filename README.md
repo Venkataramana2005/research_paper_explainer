@@ -28,8 +28,10 @@ flowchart LR
 - **8 Specialized Agents (`app/agents/`)**: Dynamic per-run context injection (`RunContextWrapper[AgentContext]`), structured Pydantic outputs (`PaperAnalysis`, `PaperQuiz`), and `SQLiteSession` memory for multi-turn chat.
 - **Guardrails (`app/guardrails/`)**: Deterministic input guardrail (blocks blank, oversized `> 8000` chars, and prompt-injection/secret-exfiltration inputs) and output guardrail (blocks blank outputs and leaked API keys) attached to every agent.
 - **Context Tools (`app/tools/`)**: Function tools (`get_paper_metadata`, `get_analysis_field`, `search_paper_content`) wired into `Doubt Solver`, `Researcher`, `Critical Reviewer`, and `Math Diagram` agents.
-- **Per-Paper Storage (`app/services/`)**: `PaperStorageService` safely manages uploaded PDFs, processed JSON, and analysis JSON under `storage/papers/<paper_id>/` with path-traversal protection.
-- **Retry & Logging (`app/config/`)**: Centralized `LitellmModel` factory (`get_default_model()`), exponential backoff retry settings (`408/429/5xx`, network/provider errors), root-anchored paths, and UTF-8 logging.
+- **Per-Session Storage (`app/services/`)**: `PaperStorageService` manages uploaded PDFs, processed JSON, and analysis JSON with path-traversal protection. Each browser session gets its own folder under `storage/sessions/<session>/`, so a page refresh starts clean and visitors never share papers or chats. Folders idle for 24 hours are deleted automatically, and the **Clear papers and chats** button removes the current session's data at once.
+- **Model Selector & Keys (`app/config/`)**: Pick a Gemini or Groq model in the sidebar and type that provider's API key. Keys stay in memory for the browser session only, are never written to disk or logs, and are blocked from appearing in agent output. The **Check key and model** button sends one tiny request to confirm the key, the model name, and the rate limit.
+- **Rate Limits**: Rate-limit errors show a clear message instead of a raw error. For Groq models, the sidebar shows the free-tier limit from the provider's docs.
+- **Retry & Logging (`app/config/`)**: Centralized `LitellmModel` factory (`get_default_model()`) that resolves the chosen model and key per request, exponential backoff retry settings (`408/429/5xx`, network/provider errors), root-anchored paths, and UTF-8 logging.
 - **Standalone Streamlit UI (`frontend/streamlit_app.py`)**: Ready for Streamlit Community Cloud with 8 tabs (**Overview**, **Professor**, **Researcher**, **Math & Diagram**, **Critical Review**, **Quiz**, **Doubt Solver**, **Chat**).
 
 ## Agents
@@ -62,9 +64,10 @@ Tested on `storage/NIPS-2017-attention-is-all-you-need-Paper.pdf`:
 
 | Stage / Agent | Output File | Size |
 | :--- | :--- | :--- |
-| Ingestion (Streamlit) | [`storage/papers/nips-2017-attention-is-all-you-need-paper/processed_paper.json`](storage/papers/nips-2017-attention-is-all-you-need-paper/processed_paper.json) | 35.7 KB |
-| Paper Analyzer (Streamlit) | [`storage/papers/nips-2017-attention-is-all-you-need-paper/paper_analysis.json`](storage/papers/nips-2017-attention-is-all-you-need-paper/paper_analysis.json) | 2.8 KB |
+| Ingestion (CLI) | [`storage/processed_paper.json`](storage/processed_paper.json) | 35.7 KB |
 | Paper Analyzer (CLI) | [`storage/paper_analysis.json`](storage/paper_analysis.json) | 2.8 KB |
+
+> The Streamlit app does not keep these files in the repo. Papers you upload are saved per browser session under `storage/sessions/` (gitignored) and are not listed for a new visitor.
 | Professor Explanation | [`storage/paper_explanation.txt`](storage/paper_explanation.txt) | 4.3 KB |
 | Researcher Explanation | [`storage/researcher_explanation.txt`](storage/researcher_explanation.txt) | 4.7 KB |
 | Math & Mermaid Diagram | [`storage/math_diagram_explanation.md`](storage/math_diagram_explanation.md) | 4.5 KB |
@@ -159,9 +162,10 @@ research_paper_explainer/
 │   ├── pdf_parser.py        # PyMuPDF text & metadata extraction
 │   ├── section_extractor.py # Regex-based section splitter with preamble support
 │   └── paper_processor.py   # End-to-end PDF -> processed_paper.json pipeline
-├── storage/                 # Sample PDF, generated artifacts, per-paper folders, logs
+├── storage/                 # Sample PDF, CLI artifacts, per-session folders (gitignored), logs
 ├── tests/
-│   └── test_pdf_parser.py   # Pytest suite (10 unit tests)
+│   ├── test_pdf_parser.py   # Parser, section, processor, schema, agent, and storage tests
+│   └── test_request_key.py  # Per-request model/key routing, leak guardrail, model check
 ├── .env                     # Local environment variables (gitignored)
 ├── .gitignore
 ├── requirements.txt
@@ -219,7 +223,7 @@ python -m app.config.settings
 streamlit run frontend/streamlit_app.py
 ```
 
-Open `http://localhost:8501`, upload a PDF (e.g., `storage/NIPS-2017-attention-is-all-you-need-Paper.pdf`), click **Analyze Paper**, and explore each tab.
+Open `http://localhost:8501`, paste a Gemini or Groq API key in the sidebar, pick a model, click **Check key and model**, upload a PDF (e.g., `storage/NIPS-2017-attention-is-all-you-need-Paper.pdf`), click **Analyze Paper**, and explore each tab. Use **Clear papers and chats** to remove your uploads and chat history.
 
 ### Optional CLI workflows
 
@@ -252,7 +256,7 @@ python -m app.workflows.orchestrator_workflow
 
 > Choosing between the two: if you set `GEMINI_API_KEY` in Secrets, everyone who opens the app uses your key unless they enter their own. If you leave it unset, every visitor must bring their own key, so you don't pay for others' usage.
 
-> Note: Streamlit Community Cloud uses ephemeral local storage, so uploaded PDFs and `storage/conversation.db` reset when the app restarts.
+> Note: Streamlit Community Cloud uses ephemeral local storage, so uploaded PDFs and per-session chat history reset when the app restarts.
 
 ## Test Results
 
@@ -260,7 +264,8 @@ python -m app.workflows.orchestrator_workflow
 python -m pytest -v
 ```
 
-Latest verified run: **10 passed** covering:
+Latest verified run: **20 passed** covering:
+- Per-request model and key routing, the leak guardrail, and the key/model check (`test_request_key.py`)
 - `PDFParser` text, metadata, `page_count`, and invalid-file handling
 - `SectionExtractor` preamble preservation and title casing
 - `PaperProcessor` on `NIPS-2017-attention-is-all-you-need-Paper.pdf`
